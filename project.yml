@@ -15,7 +15,7 @@ targets:
           enabled: 1
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.huami.wclab
+        PRODUCT_BUNDLE_IDENTIFIER: com.muzifafa.wclab
         PRODUCT_NAME: WCLab
         DEVELOPMENT_TEAM: ""
         CODE_SIGN_STYLE: Automatic

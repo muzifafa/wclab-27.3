@@ -111,4 +111,4 @@ hotd0g 上游支持 **iOS 15.0 – 27.3 RC**，但本 App 自身最低 **iOS 16.
 
 ## Fork 说明（muzifafa/wclab-27.3）
 
-基于 huami1314/WCLab v2.0.5（GPL-3.0，见 LICENSE）的最小补丁：完整重置 hotd0g 状态（连接/carrier/60 秒退避/策略序号）、整棵容器树申请可重试、沙盒自检补 hotd0g 连接/carrier/退避与容器树申请诊断、兼容文案更新为 hotd0g 覆盖 iOS 27.3 正式版。Bundle ID 保持 `com.huami.wclab`，hotd0g 无 App Group 可运行。仓库快照不含 PNG 图标二进制，Actions 构建时生成占位图标。
+基于 huami1314/WCLab v2.0.5（GPL-3.0，见 LICENSE）的最小补丁：完整重置 hotd0g 状态（连接/carrier/60 秒退避/策略序号）、整棵容器树申请可重试、沙盒自检补 hotd0g 连接/carrier/退避与容器树申请诊断、兼容文案更新为 hotd0g 覆盖 iOS 27.3 正式版。Bundle ID 改为 `com.muzifafa.wclab`，hotd0g 无 App Group 可运行。仓库快照不含 PNG 图标二进制，Actions 构建时生成占位图标。

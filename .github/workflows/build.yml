@@ -1,0 +1,90 @@
+name: Build IPA
+
+# 每次推到 main、提 PR、打 v* 标签或手动触发都会出两个包：
+#   .ipa  —— ad-hoc 签名、带 App Group，给 AltStore / SideStore 侧载。
+#   .tipa —— ldid 伪签、带越沙盒 entitlement，给巨魔（TrollStore），装上直接读写微信 cfg。
+# 每次都上传为 Artifact；打标签时同时发到对应的 Release。
+
+on:
+  push:
+    branches: [main]
+    tags:
+      - "v*"
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-ipa-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    env:
+      TAG: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || '' }}
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v7
+
+      - name: Select Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Install ldid
+        run: brew install ldid
+
+      - name: Ensure icon assets
+        # 快照推送只带 UTF-8 文本，PNG 图标不在仓库里；缺失时生成占位图保证可编译。
+        run: |
+          python3 - <<'PYEOF'
+          import os, struct, zlib
+          def png(path):
+              if os.path.exists(path): return
+              os.makedirs(os.path.dirname(path), exist_ok=True)
+              raw=b''.join(b'\x00'+bytes((7,193,96))*1024 for _ in range(1024))
+              def chunk(t,d): return struct.pack('>I',len(d))+t+d+struct.pack('>I',zlib.crc32(t+d)&0xffffffff)
+              data=b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',1024,1024,8,2,0,0,0))+chunk(b'IDAT',zlib.compress(raw))+chunk(b'IEND',b'')
+              open(path,'wb').write(data)
+          png('Sources/Assets.xcassets/AppIcon.appiconset/AppIcon.png')
+          png('Sources/Assets.xcassets/AppIconMark.imageset/AppIconMark.png')
+          PYEOF
+
+      - name: Build IPA
+        id: build
+        run: .github/scripts/build-ipa.sh "$RUNNER_TEMP/ipa"
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: WCLab-${{ steps.build.outputs.version }}-${{ steps.build.outputs.build }}
+          path: |
+            ${{ steps.build.outputs.ipa }}
+            ${{ steps.build.outputs.tipa }}
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Publish release asset
+        if: env.TAG != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IPA: ${{ steps.build.outputs.ipa }}
+          TIPA: ${{ steps.build.outputs.tipa }}
+        run: |
+          # 说明取 CHANGELOG.md 里对应版本那一节，没有就只写版本号。
+          notes="$RUNNER_TEMP/release-notes.md"
+          awk -v ver="${TAG#v}" '
+            $0 == "## " ver { found = 1; next }
+            found && /^## / { exit }
+            found { if (!started && $0 == "") next; started = 1; print }
+          ' CHANGELOG.md > "$notes" 2>/dev/null || true
+          [[ -s "$notes" ]] || echo "WCLab $TAG" > "$notes"
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --verify-tag --title "WCLab $TAG" --notes-file "$notes"
+          fi
+          gh release upload "$TAG" "$IPA" "$TIPA" --clobber

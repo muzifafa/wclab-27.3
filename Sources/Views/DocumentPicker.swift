@@ -44,7 +44,7 @@ extension View {
                         .ignoresSafeArea()
                 }
             } else {
-                onChange(of: isPresented.wrappedValue) { _, shown in
+                onChange(of: isPresented.wrappedValue) { shown in
                     if shown {
                         isPresented.wrappedValue = false
                         WCLabFolderPickerPresenter.shared.present(onPick: onPick)

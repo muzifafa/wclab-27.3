@@ -57,7 +57,7 @@ jobs:
 
       - name: Build IPA
         id: build
-        run: .github/scripts/build-ipa.sh "$RUNNER_TEMP/ipa"
+        run: bash .github/scripts/build-ipa.sh "$RUNNER_TEMP/ipa"
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v7

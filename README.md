@@ -109,6 +109,34 @@ hotd0g 上游支持 **iOS 15.0 – 27.3 RC**，但本 App 自身最低 **iOS 16.
 
 ---
 
-## Fork 说明（muzifafa/wclab-27.3）
+## Fork 说明（muzifafa/wclab-27.3，个人修复版）
 
-基于 huami1314/WCLab v2.0.5（GPL-3.0，见 LICENSE）的最小补丁：完整重置 hotd0g 状态（连接/carrier/60 秒退避/策略序号）、整棵容器树申请可重试、沙盒自检补 hotd0g 连接/carrier/退避与容器树申请诊断、兼容文案更新为 hotd0g 覆盖 iOS 27.3 正式版。Bundle ID 改为 `com.muzifafa.wclab`，hotd0g 无 App Group 可运行。仓库快照不含 PNG 图标二进制，Actions 构建时生成占位图标。
+> **性质说明**：本仓库是基于原作者版本的个人自用修复版，
+> **不是原作者华米（huami1314）发布的版本**。原项目：
+> [huami1314/WCLab](https://github.com/huami1314/WCLab)（GPL-3.0，见
+> `LICENSE`，原作者署名与许可保留不变）。图标沿用原项目图标。
+
+**修复目标**：适配 **iOS 27.3 正式版**，解决原版在该系统上
+找不到 carrier 文件夹、沙盒显示「不可用」的问题。
+
+**修复内容**：
+
+1. **carrier 自动发现**：原版 carrier 引导写死 CloudDocs 路径，且自签名
+   环境下文件夹选择器点「打开」无反应；改为按 WQFiles 的做法自动发现
+   carrier（自身 Documents、Mobile Documents、File Provider Storage
+   等），免手动选文件夹，选择器保留为兜底。
+2. **carrier 路径解析截断修复**：原解析按 `/` 切分会截断 carrier 路径，
+   导致 `no provider carrier`；改为按 `/com.` 切分，CloudDocs 路径同样受益。
+3. **hotd0g 状态完整重置**：连接、carrier、60 秒退避、策略序号等一并
+   重置，冷启动失败不再粘住后续检测。
+4. **容器树申请可重试**：整棵容器树授权失败后下次可重试，不再每进程只试一次。
+5. **沙盒自检诊断补全**：自检输出 hotd0g 连接/carrier 来源/退避剩余/
+   容器树申请结果，便于定位问题。
+6. **兼容文案更新**：hotd0g 覆盖 iOS 27.3 正式版（原文案只写到 RC）。
+7. **签名注意**：包内默认 Bundle ID 为 `com.muzifafa.wclab`，hotd0g
+   无需 App Group（签名时不要勾应用程序组）；若签名证书不是通配证书，
+   签名时必须把 Bundle ID 改成证书 application-identifier 的后缀，
+   否则 hotd0g 会以 XPC 4097 拒绝。改后与同证书的其它 hotd0g 工具
+   共用同一位置、互相覆盖。
+8. 图标以 base64 文本存 `assets/AppIcon.png.b64`（快照推送只带 UTF-8），
+   构建脚本在编译前解码写入 AppIcon，不再用占位图。

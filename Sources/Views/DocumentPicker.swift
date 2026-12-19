@@ -8,10 +8,11 @@ import UniformTypeIdentifiers
 /// 系统把文件拷进 App 自己的 tmp，不依赖安全作用域授权。
 struct DocumentPicker: UIViewControllerRepresentable {
     let types: [UTType]
+    var asCopy: Bool = true
     let onPick: (URL) -> Void
 
     func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
-        let picker = UIDocumentPickerViewController(forOpeningContentTypes: types, asCopy: true)
+        let picker = UIDocumentPickerViewController(forOpeningContentTypes: types, asCopy: asCopy)
         picker.allowsMultipleSelection = false
         picker.delegate = context.coordinator
         return picker
@@ -33,9 +34,9 @@ struct DocumentPicker: UIViewControllerRepresentable {
 }
 
 extension View {
-    func documentPicker(isPresented: Binding<Bool>, types: [UTType], onPick: @escaping (URL) -> Void) -> some View {
+    func documentPicker(isPresented: Binding<Bool>, types: [UTType], asCopy: Bool = true, onPick: @escaping (URL) -> Void) -> some View {
         sheet(isPresented: isPresented) {
-            DocumentPicker(types: types, onPick: onPick)
+            DocumentPicker(types: types, asCopy: asCopy, onPick: onPick)
                 .ignoresSafeArea()
         }
     }

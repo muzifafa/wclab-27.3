@@ -153,22 +153,18 @@ struct SandboxSettingsView: View {
             carrierStatus = WCHotd0gCarrierStatus()
             store.refreshAppGroupCandidates()
         }
-        .fileImporter(isPresented: $showCarrierPicker,
-                      allowedContentTypes: [.folder]) { result in
-            switch result {
-            case .success(let url):
-                var errorText: NSString?
-                if WCHotd0gSetCarrierURL(url, &errorText) {
-                    carrierMessage = String(localized: "Carrier folder saved. Checking again…")
-                    store.bootstrapEnvironment(showError: false)
-                } else {
-                    carrierMessage = errorText as String?
-                        ?? String(localized: "Could not use that folder as the carrier.")
-                }
-                carrierStatus = WCHotd0gCarrierStatus()
-            case .failure(let error):
-                carrierMessage = error.localizedDescription
+        // 自签名时 SwiftUI fileImporter 点「打开」没反应（见 DocumentPicker 注释），
+        // carrier 必须保留 security-scoped bookmark，故 asCopy: false。
+        .documentPicker(isPresented: $showCarrierPicker, types: [.folder], asCopy: false) { url in
+            var errorText: NSString?
+            if WCHotd0gSetCarrierURL(url, &errorText) {
+                carrierMessage = String(localized: "Carrier folder saved. Checking again…")
+                store.bootstrapEnvironment(showError: false)
+            } else {
+                carrierMessage = errorText as String?
+                    ?? String(localized: "Could not use that folder as the carrier.")
             }
+            carrierStatus = WCHotd0gCarrierStatus()
         }
     }
 

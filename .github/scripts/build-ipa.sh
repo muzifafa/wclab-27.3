@@ -29,6 +29,13 @@ derived="$(mktemp -d)"
 stage="$(mktemp -d)"
 trap 'rm -rf "$derived" "$stage"' EXIT
 
+# 图标 PNG 过不了 UTF-8 快照推送，以 base64 存 assets/AppIcon.png.b64，构建前解码覆盖占位图。
+if [[ -f assets/AppIcon.png.b64 ]]; then
+  mkdir -p Sources/Assets.xcassets/AppIcon.appiconset
+  python3 -c "import base64;open('Sources/Assets.xcassets/AppIcon.appiconset/AppIcon.png','wb').write(base64.b64decode(open('assets/AppIcon.png.b64').read()))"
+  echo "==> Decoded app icon from assets/AppIcon.png.b64"
+fi
+
 xcodebuild -quiet \
   -project WCLab.xcodeproj \
   -scheme WCLab \

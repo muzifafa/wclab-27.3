@@ -35,9 +35,45 @@ struct DocumentPicker: UIViewControllerRepresentable {
 
 extension View {
     func documentPicker(isPresented: Binding<Bool>, types: [UTType], asCopy: Bool = true, onPick: @escaping (URL) -> Void) -> some View {
-        sheet(isPresented: isPresented) {
-            DocumentPicker(types: types, asCopy: asCopy, onPick: onPick)
-                .ignoresSafeArea()
+        // Folder picks (asCopy false) go through direct UIKit presentation;
+        // the SwiftUI-sheet embedding leaves Open dead under some signers.
+        Group {
+            if asCopy {
+                sheet(isPresented: isPresented) {
+                    DocumentPicker(types: types, asCopy: asCopy, onPick: onPick)
+                        .ignoresSafeArea()
+                }
+            } else {
+                onChange(of: isPresented.wrappedValue) { _, shown in
+                    if shown {
+                        isPresented.wrappedValue = false
+                        WCLabFolderPickerPresenter.shared.present(onPick: onPick)
+                    }
+                }
+            }
         }
     }
+}
+
+/// Direct UIKit presentation (WQ Files route): embedding the folder picker
+/// in a SwiftUI sheet makes its Open button dead under some signing tools.
+final class WCLabFolderPickerPresenter: NSObject, UIDocumentPickerDelegate {
+    static let shared = WCLabFolderPickerPresenter()
+    private var onPick: ((URL) -> Void)?
+    func present(onPick: @escaping (URL) -> Void) {
+        self.onPick = onPick
+        let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.folder], asCopy: false)
+        picker.delegate = self
+        picker.allowsMultipleSelection = false
+        picker.modalPresentationStyle = .formSheet
+        var top = UIApplication.shared.connectedScenes
+            .compactMap { ($0 as? UIWindowScene)?.keyWindow?.rootViewController }.first
+        while let presented = top?.presentedViewController { top = presented }
+        top?.present(picker, animated: true)
+    }
+    func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+        if let url = urls.first { onPick?(url) }
+        onPick = nil
+    }
+    func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) { onPick = nil }
 }

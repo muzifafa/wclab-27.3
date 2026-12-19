@@ -556,6 +556,47 @@ static BOOL WCHLoadUserCarrier(void) {
 /// 只读 scope，再 bookmark iCloud Drive 根目录，读它自带的 0x2070。
 /// iCloud Drive 没开 / CloudDocs 没就绪时这条路拿不到 carrier（真机实测卡点），
 /// 所以只作用户 carrier 的兜底。
+/// 自动 carrier 发现（WQ Files 路线）：选择器在某些签名工具下点「打开」无反应，
+/// 先试自己能造的书签：自身 Documents（Files 共享）、Mobile Documents 及
+/// provider 子目录、File Provider Storage。
+static BOOL WCHTryCarrierPath(NSString *path) {
+    NSData *bookmark = WCHBookmarkFor(path, NULL);
+    NSString *blob = nil;
+    if (!bookmark.length || !WCHCarrierFromBookmark(bookmark, &blob)) return NO;
+    WCHInstallCarrier(bookmark, blob, @"auto");
+    return YES;
+}
+static BOOL WCHScanCarrierDir(NSString *dir, NSUInteger depth) {
+    if (WCHTryCarrierPath(dir)) return YES;
+    if (!depth) return NO;
+    NSArray *entries = [[NSFileManager.defaultManager contentsOfDirectoryAtPath:dir error:NULL]
+                        sortedArrayUsingSelector:@selector(compare:)];
+    NSUInteger checked = 0;
+    for (NSString *e in entries) {
+        if ([e hasPrefix:@"."]) continue;
+        NSString *child = [dir stringByAppendingPathComponent:e];
+        if (WCHTryCarrierPath(child)) return YES;
+        if (depth > 1 && WCHScanCarrierDir(child, depth - 1)) return YES;
+        if (++checked >= 16) break;
+    }
+    return NO;
+}
+static BOOL WCHLoadAutomaticCarrier(void) {
+    NSString *ownDocs = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject;
+    if (ownDocs.length && WCHTryCarrierPath(ownDocs)) return YES;
+    NSString *docs = @"/private/var/mobile/Library/Mobile Documents";
+    if (WCHTryCarrierPath(docs)) return YES;
+    if (WCHTryCarrierPath([docs stringByAppendingPathComponent:@"com~apple~CloudDocs"])) return YES;
+    if (WCHScanCarrierDir(docs, 2)) return YES;
+    NSString *root = @"/private/var/mobile/Containers/Shared/AppGroup";
+    for (NSString *child in [NSFileManager.defaultManager contentsOfDirectoryAtPath:root error:NULL]) {
+        NSString *storage = [[root stringByAppendingPathComponent:child]
+                             stringByAppendingPathComponent:@"File Provider Storage"];
+        if (WCHScanCarrierDir(storage, 2)) return YES;
+    }
+    return NO;
+}
+
 static BOOL WCHLoadCloudDocsCarrier(void) {
     NSString *root = @"/private/var/mobile/Library/Mobile Documents";
     NSString *cloud = [root stringByAppendingPathComponent:@"com~apple~CloudDocs"];
@@ -599,6 +640,7 @@ static BOOL WCHLoadCarrier(void) {
     WCHCarrierState = 2;
     // 优先用户选的本地 carrier，CloudDocs 兜底。
     if (WCHLoadUserCarrier()) return YES;
+    if (WCHLoadAutomaticCarrier()) return YES;
     return WCHLoadCloudDocsCarrier();
 }
 
@@ -653,7 +695,8 @@ NSString *WCHotd0gCarrierStatus(void) {
                 [WCHCarrierSource isEqualToString:@"user"]
                     ? [NSString stringWithFormat:@"user folder%@",
                        name.length ? [NSString stringWithFormat:@" “%@”", name] : @""]
-                    : @"CloudDocs (fallback)",
+                    : ([WCHCarrierSource isEqualToString:@"auto"]
+                       ? @"automatic (no picker needed)" : @"CloudDocs (fallback)"),
                 @"ready"];
     }
     if (saved) {

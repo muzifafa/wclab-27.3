@@ -12200,6 +12200,76 @@
           }
         }
       }
+    },
+    "Carrier": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Carrier"
+          }
+        }
+      }
+    },
+    "Choose Carrier Folder": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择 carrier 文件夹"
+          }
+        }
+      }
+    },
+    "Clear Carrier Folder": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "清除 carrier 文件夹"
+          }
+        }
+      }
+    },
+    "hotd0g Carrier": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "hotd0g Carrier"
+          }
+        }
+      }
+    },
+    "hotd0g needs a real FileProvider bookmark as its carrier. If iCloud Drive is off or not ready, the built-in CloudDocs carrier fails; pick any folder under On My iPhone or in iCloud Drive instead. Your folder is tried first, CloudDocs stays as the fallback.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "hotd0g 需要一个真正的 FileProvider 书签作 carrier。iCloud Drive 没开或没就绪时，内置的 CloudDocs carrier 会失败；这时在“我的 iPhone”或 iCloud Drive 里任选一个文件夹即可。优先用你选的文件夹，CloudDocs 作兜底。"
+          }
+        }
+      }
+    },
+    "Carrier folder saved. Checking again…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "carrier 文件夹已保存，正在重新检测…"
+          }
+        }
+      }
+    },
+    "Could not use that folder as the carrier.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法用该文件夹作 carrier。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

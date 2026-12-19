@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 huamidev
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// App Group 选择与沙盒授权诊断。全部使用原生 Form，不引入自定义卡片。
 struct SandboxSettingsView: View {
@@ -10,6 +11,9 @@ struct SandboxSettingsView: View {
     @State private var diagnostics: String?
     @State private var isRunning = false
     @State private var copied = false
+    @State private var showCarrierPicker = false
+    @State private var carrierStatus = WCHotd0gCarrierStatus()
+    @State private var carrierMessage: String?
 
     var body: some View {
         Form {
@@ -39,6 +43,27 @@ struct SandboxSettingsView: View {
                 Text("Exploit")
             } footer: {
                 Text("hotd0g needs no App Group and reaches the WeChat container and Media; it is the default. worse_query goes through an App Group container query and is fixed from iOS 27.3 beta 2. The other one is still tried as a fallback.")
+            }
+
+
+            Section {
+                LabeledContent("Carrier", value: carrierStatus)
+                Button("Choose Carrier Folder") { showCarrierPicker = true }
+                Button("Clear Carrier Folder", role: .destructive) {
+                    WCHotd0gClearCarrier()
+                    carrierStatus = WCHotd0gCarrierStatus()
+                    carrierMessage = nil
+                    store.bootstrapEnvironment(showError: false)
+                }
+                if let carrierMessage {
+                    Text(carrierMessage)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            } header: {
+                Text("hotd0g Carrier")
+            } footer: {
+                Text("hotd0g needs a real FileProvider bookmark as its carrier. If iCloud Drive is off or not ready, the built-in CloudDocs carrier fails; pick any folder under On My iPhone or in iCloud Drive instead. Your folder is tried first, CloudDocs stays as the fallback.")
             }
 
             Section {
@@ -125,7 +150,25 @@ struct SandboxSettingsView: View {
         }
         .onAppear {
             customGroup = store.appGroupOverride ?? ""
+            carrierStatus = WCHotd0gCarrierStatus()
             store.refreshAppGroupCandidates()
+        }
+        .fileImporter(isPresented: $showCarrierPicker,
+                      allowedContentTypes: [.folder]) { result in
+            switch result {
+            case .success(let url):
+                var errorText: NSString?
+                if WCHotd0gSetCarrierURL(url, &errorText) {
+                    carrierMessage = String(localized: "Carrier folder saved. Checking again…")
+                    store.bootstrapEnvironment(showError: false)
+                } else {
+                    carrierMessage = errorText as String?
+                        ?? String(localized: "Could not use that folder as the carrier.")
+                }
+                carrierStatus = WCHotd0gCarrierStatus()
+            case .failure(let error):
+                carrierMessage = error.localizedDescription
+            }
         }
     }
 

@@ -477,6 +477,10 @@ static BOOL WCHResolve(NSData *bookmark, NSString **outURL, NSData **outScope,
 
 static NSDictionary *WCHCarrier;   // @{@"bookmark", @"blob"}
 static NSInteger WCHCarrierState;  // 0 未试 1 就绪 2 失败
+static NSString *WCHCarrierSource; // @"user" / @"clouddocs" / nil
+
+static NSString *const WCHCarrierBookmarkKey = @"WCLab.hotd0g.carrierBookmark";
+static NSString *const WCHCarrierNameKey = @"WCLab.hotd0g.carrierName";
 
 static NSData *WCHBookmarkFor(NSString *path, NSString **error) {
     NSError *bookmarkError = nil;
@@ -484,20 +488,75 @@ static NSData *WCHBookmarkFor(NSString *path, NSString **error) {
                                              includingResourceValuesForKeys:nil
                                                               relativeToURL:nil error:&bookmarkError];
     if (!bookmark.length && error) {
-        *error = [NSString stringWithFormat:@"%@ %ld %@", bookmarkError.domain,
-                  (long)bookmarkError.code, bookmarkError.localizedDescription];
+        *error = [NSString stringWithFormat:@"%@ %ld %@",
+                  bookmarkError.domain ?: @"?", (long)bookmarkError.code,
+                  bookmarkError.localizedDescription ?: @"?"];
     }
     return bookmark;
+}
+
+/// 从 FileProvider identifier（fp:/<blob>/<provider>/<domain>/<item>）里取
+/// 不透明的 blob。blob 是 base64、可能含 "/"，所以在 "/com."（provider ID
+/// 起点）处切分，不能简单按 "/" 切（参考 AdLock 的 carrier 实现）。
+static BOOL WCHParseFPBlob(NSString *identifier, NSString **outBlob) {
+    if (![identifier isKindOfClass:NSString.class] ||
+        ![identifier hasPrefix:@"fp:/"]) return NO;
+    NSRange provider = [identifier rangeOfString:@"/com." options:0
+                                           range:NSMakeRange(4, identifier.length - 4)];
+    if (provider.location != NSNotFound && provider.location > 4) {
+        NSString *blob = [identifier substringWithRange:
+                          NSMakeRange(4, provider.location - 4)];
+        if (blob.length) { if (outBlob) *outBlob = blob; return YES; }
+    }
+    NSArray<NSString *> *parts = [identifier componentsSeparatedByString:@"/"];
+    if (parts.count >= 4 && parts[1].length) {
+        if (outBlob) *outBlob = parts[1];
+        return YES;
+    }
+    return NO;
+}
+
+/// 书签必须是真正的 provider 书签（含 0x2070 FileProvider identifier），
+/// 普通文件书签没有。用户在文档选择器里选的“我的 iPhone”文件夹是
+/// LocalStorage provider、iCloud Drive 文件夹是 CloudDocs provider，
+/// 两者的书签都带这个标识——这也是本地 carrier 能绕开 iCloud 未就绪的原因。
+static BOOL WCHCarrierFromBookmark(NSData *bookmark, NSString **outBlob) {
+    if (!bookmark.length) return NO;
+    NSData *record = WCHRecordFor(bookmark, 0x2070);
+    NSString *identifier = record
+        ? [[NSString alloc] initWithData:record encoding:NSUTF8StringEncoding]
+        : nil;
+    return WCHParseFPBlob(identifier, outBlob);
+}
+
+static void WCHInstallCarrier(NSData *bookmark, NSString *blob, NSString *source) {
+    WCHCarrier = @{@"bookmark": bookmark, @"blob": blob};
+    WCHCarrierState = 1;
+    WCHCarrierSource = source;
+    WCHLog(@"carrier ready (source=%@, blob %lu chars)",
+           source, (unsigned long)blob.length);
+}
+
+/// 用户选的 carrier（文档选择器文件夹，bookmark 持久化在 defaults）。
+static BOOL WCHLoadUserCarrier(void) {
+    NSData *saved = [NSUserDefaults.standardUserDefaults
+                     dataForKey:WCHCarrierBookmarkKey];
+    if (!saved.length) return NO;
+    NSString *blob = nil;
+    if (!WCHCarrierFromBookmark(saved, &blob)) {
+        WCHLog(@"saved user carrier bookmark has no FileProvider identifier");
+        return NO;
+    }
+    WCHInstallCarrier(saved, blob, @"user");
+    return YES;
 }
 
 /// 普通文件书签里没有 FileProvider identifier，补一条也没人看。真正的 blob 只能
 /// 从 provider 自己的书签里取：先让 daemon 解析 Mobile Documents 的书签、消费返回的
 /// 只读 scope，再 bookmark iCloud Drive 根目录，读它自带的 0x2070。
-static BOOL WCHLoadCarrier(void) {
-    if (WCHCarrierState == 1 && WCHCarrier) return YES;
-    if (WCHCarrierState == 2) return NO;
-    WCHCarrierState = 2;
-
+/// iCloud Drive 没开 / CloudDocs 没就绪时这条路拿不到 carrier（真机实测卡点），
+/// 所以只作用户 carrier 的兜底。
+static BOOL WCHLoadCloudDocsCarrier(void) {
     NSString *root = @"/private/var/mobile/Library/Mobile Documents";
     NSString *cloud = [root stringByAppendingPathComponent:@"com~apple~CloudDocs"];
 
@@ -525,21 +584,86 @@ static BOOL WCHLoadCarrier(void) {
         WCHLog(@"iCloud Drive bookmark failed: %@", failure);
         return NO;
     }
-    NSData *record = WCHRecordFor(bookmark, 0x2070);
-    if (!record.length) {
+    NSString *blob = nil;
+    if (!WCHCarrierFromBookmark(bookmark, &blob)) {
         WCHLog(@"iCloud Drive bookmark has no FileProvider identifier");
         return NO;
     }
-    NSString *identifier = [[NSString alloc] initWithData:record encoding:NSUTF8StringEncoding];
-    NSArray<NSString *> *parts = [identifier componentsSeparatedByString:@"/"];
-    if (parts.count < 5 || !parts[1].length) {
-        WCHLog(@"unexpected carrier identifier: %@", identifier);
+    WCHInstallCarrier(bookmark, blob, @"clouddocs");
+    return YES;
+}
+
+static BOOL WCHLoadCarrier(void) {
+    if (WCHCarrierState == 1 && WCHCarrier) return YES;
+    if (WCHCarrierState == 2) return NO;
+    WCHCarrierState = 2;
+    // 优先用户选的本地 carrier，CloudDocs 兜底。
+    if (WCHLoadUserCarrier()) return YES;
+    return WCHLoadCloudDocsCarrier();
+}
+
+BOOL WCHotd0gSetCarrierURL(NSURL *url, NSString **errorText) {
+    if (!url.isFileURL) {
+        if (errorText) *errorText = @"The selected item is not a local folder.";
         return NO;
     }
-    WCHCarrier = @{@"bookmark": bookmark, @"blob": parts[1]};
-    WCHCarrierState = 1;
-    WCHLog(@"carrier ready (blob %lu chars)", (unsigned long)parts[1].length);
+    BOOL scoped = [url startAccessingSecurityScopedResource];
+    NSString *failure = nil;
+    NSData *bookmark = WCHBookmarkFor(url.path, &failure);
+    if (scoped) [url stopAccessingSecurityScopedResource];
+    if (!bookmark.length) {
+        if (errorText) *errorText = [NSString stringWithFormat:
+            @"Could not bookmark the selected folder (%@).", failure ?: @"?"];
+        return NO;
+    }
+    NSString *blob = nil;
+    if (!WCHCarrierFromBookmark(bookmark, &blob)) {
+        if (errorText) *errorText =
+            @"That folder's bookmark has no FileProvider identifier, so it "
+            @"cannot be a carrier. Pick a folder under On My iPhone or in "
+            @"iCloud Drive.";
+        return NO;
+    }
+    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    [defaults setObject:bookmark forKey:WCHCarrierBookmarkKey];
+    [defaults setObject:url.lastPathComponent ?: @"" forKey:WCHCarrierNameKey];
+    WCHInstallCarrier(bookmark, blob, @"user");
+    WCHNextRetry = nil;   // 换了 carrier，旧失败退避作废
     return YES;
+}
+
+void WCHotd0gClearCarrier(void) {
+    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    [defaults removeObjectForKey:WCHCarrierBookmarkKey];
+    [defaults removeObjectForKey:WCHCarrierNameKey];
+    if ([WCHCarrierSource isEqualToString:@"user"]) {
+        WCHCarrier = nil;
+        WCHCarrierState = 0;
+        WCHCarrierSource = nil;
+    }
+    WCHNextRetry = nil;
+}
+
+NSString *WCHotd0gCarrierStatus(void) {
+    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    BOOL saved = [defaults dataForKey:WCHCarrierBookmarkKey].length > 0;
+    NSString *name = [defaults stringForKey:WCHCarrierNameKey];
+    if (WCHCarrierState == 1 && WCHCarrier) {
+        return [NSString stringWithFormat:@"%@ (%@)",
+                [WCHCarrierSource isEqualToString:@"user"]
+                    ? [NSString stringWithFormat:@"user folder%@",
+                       name.length ? [NSString stringWithFormat:@" “%@”", name] : @""]
+                    : @"CloudDocs (fallback)",
+                @"ready"];
+    }
+    if (saved) {
+        return [NSString stringWithFormat:@"user folder%@ (%@)",
+                name.length ? [NSString stringWithFormat:@" “%@”", name] : @"",
+                WCHCarrierState == 2 ? @"failed, re-pick the folder" : @"saved"];
+    }
+    return WCHCarrierState == 2
+        ? @"none (CloudDocs fallback failed; pick a carrier folder)"
+        : @"none (CloudDocs fallback)";
 }
 
 #pragma mark - 目标映射
@@ -740,6 +864,7 @@ void WCHotd0gReset(void) {
     WCHConnectionState = 0;
     WCHCarrier = nil;
     WCHCarrierState = 0;
+    WCHCarrierSource = nil;
     WCHNextRetry = nil;
     WCHStrategyIndex = 0;
     WCHConnectionDropped = NO;
@@ -762,6 +887,7 @@ NSString *WCHotd0gDiagnostics(void) {
     [out appendFormat:@"carrier: %@\n",
         WCHCarrierState == 1 ? @"ready (real provider blob)"
                              : (WCHCarrierState == 2 ? @"failed" : @"not tried")];
+    [out appendFormat:@"carrier source: %@\n", WCHotd0gCarrierStatus()];
     [out appendFormat:@"reach: /private/var/mobile/Containers, /private/var/mobile/Media\n"];
     return out;
 }

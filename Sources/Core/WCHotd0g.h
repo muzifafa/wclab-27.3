@@ -29,8 +29,19 @@ int64_t WCHotd0gGrantFID(int64_t inode, NSString *_Nullable *_Nullable method);
 /// 释放 WCHotd0gGrant 返回的 handle。
 void WCHotd0gRelease(int64_t handle);
 
-/// 重置连接与载体缓存（切换路由、重新授权时用）。
+/// 重置连接与载体缓存（切换路由、重新授权时用）。用户选的 carrier 书签保留。
 void WCHotd0gReset(void);
+
+/// 把用户在文档选择器里选的文件夹（“我的 iPhone”或 iCloud Drive）设为
+/// hotd0g carrier：校验其书签含 FileProvider 标识后持久化，bootstrap 时
+/// 优先于硬编码的 CloudDocs 路径。失败时 errorText 说明原因。
+BOOL WCHotd0gSetCarrierURL(NSURL *url, NSString *_Nullable *_Nullable errorText);
+
+/// 清除用户选的 carrier，回到 CloudDocs 兜底。
+void WCHotd0gClearCarrier(void);
+
+/// carrier 来源/状态一行文本（UI 与自检诊断共用）。
+NSString *WCHotd0gCarrierStatus(void);
 
 /// 一次性诊断文本：连接、引导、载体 blob、最近一次授权的解析结果。
 NSString *WCHotd0gDiagnostics(void);

@@ -2,6 +2,7 @@
 // Copyright (C) 2026 huamidev
 #import "Core/worse_query.h"
 #import "Core/WCSandbox.h"
+#import "Core/WCHotd0g.h"
 #import "Core/ExptStore.h"
 #import "Core/WCLabCrypto.h"
 #import "Core/WCLabExptEngine.h"

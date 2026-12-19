@@ -8971,24 +8971,24 @@
         }
       }
     },
-    "The full license text isn't bundled. See the LICENSE file at https://github.com/huami1314/WCLab.": {
+    "The full license text isn't bundled. See the LICENSE file at https://github.com/muzifafa/wclab-27.3.": {
       "localizations": {
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bản đầy đủ của giấy phép không có trong gói. Xem tệp LICENSE tại https://github.com/huami1314/WCLab."
+            "value": "Bản đầy đủ của giấy phép không có trong gói. Xem tệp LICENSE tại https://github.com/muzifafa/wclab-27.3."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "许可全文未打进包里。完整文本见 https://github.com/huami1314/WCLab 的 LICENSE 文件。"
+            "value": "许可全文未打进包里。完整文本见 https://github.com/muzifafa/wclab-27.3 的 LICENSE 文件。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "許可全文未打進包裡。完整文字見 https://github.com/huami1314/WCLab 的 LICENSE 檔案。"
+            "value": "許可全文未打進包裡。完整文字見 https://github.com/muzifafa/wclab-27.3 的 LICENSE 檔案。"
           }
         }
       }

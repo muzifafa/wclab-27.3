@@ -17,7 +17,7 @@ struct AboutView: View {
                 }
                 .padding(.vertical, 2)
 
-                GitHubRow(title: "WCLab", url: "https://github.com/huami1314/WCLab")
+                GitHubRow(title: "WCLab", url: "https://github.com/muzifafa/wclab-27.3")
             }
 
             Section {
@@ -234,7 +234,7 @@ struct LicenseTextView: View {
     private var paragraphs: [String] {
         guard let url = Bundle.main.url(forResource: resource, withExtension: "txt"),
               let text = try? String(contentsOf: url, encoding: .utf8) else {
-            return [String(localized: "The full license text isn't bundled. See the LICENSE file at https://github.com/huami1314/WCLab.")]
+            return [String(localized: "The full license text isn't bundled. See the LICENSE file at https://github.com/muzifafa/wclab-27.3.")]
         }
         return text
             .components(separatedBy: "\n\n")

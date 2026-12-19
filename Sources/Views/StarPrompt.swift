@@ -18,7 +18,7 @@ final class StarPromptController: ObservableObject {
 
     private let defaults = UserDefaults.standard
     private var didSchedule = false
-    private let repositoryURL = URL(string: "https://github.com/huami1314/WCLab")!
+    private let repositoryURL = URL(string: "https://github.com/muzifafa/wclab-27.3")!
 
     private enum Key {
         static let state = "wclab.starPrompt.state"
